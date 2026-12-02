@@ -40,7 +40,9 @@ docker logs -f --since 1s amf 2>&1 | grep --line-buffered -E \
 
 - `docker logs upf` must not show gtp5g errors. `cat /sys/module/gtp5g/version` must be **0.10.2** (UPF v4.3.0 needs gtp5g < 0.10.3).
 - `N3_IP` must be the address the gNB sends GTP-U to (the SMF tells the gNB this address). Check with `tcpdump -ni any udp port 2152` on the host while the UE sends traffic.
-- Uplink reaches the internet through the UPF's NAT, then Docker's: `sysctl net.ipv4.ip_forward` must be 1, and the host needs a working default route.
+- Uplink reaches the internet through the UPF's NAT, then Docker's: `sysctl net.ipv4.ip_forward` must be 1. `sudo scripts/n6.sh check` pings `UE_DNS` from inside the UPF container, which is the path UE traffic takes.
+- **Several default routes** (`ip route show default`, one per DHCP interface): the UE's traffic leaves by the first one, which may not reach the internet. The symptom is the UE's TCP SYNs leaving and no SYN-ACKs coming back. See `sudo tcpdump -ni any 'tcp[tcpflags] & tcp-syn != 0'` and `ip route get 8.8.8.8 from 10.100.200.2 iif br-free5gc`. Set `N6_IF` to an interface with internet access and run `sudo scripts/n6.sh install` (see [N6 in the README](README.md#n6-internet-access-for-ues)).
+- Don't route the whole Docker network with a rule like `ip rule add from 10.100.200.0/24 lookup <table>`. The AMF and UPF are in that network, so their replies to the gNB would follow it too: the gNB loses N2 (`SCTP_COMM_LOST` in the AMF log) and downlink. `n6.sh` routes only connections the containers open.
 - `DNN` in `.env` must match the APN/DNN the UE asks for, and the subscriber's data network in the WebUI.
 
 ## Connection drops: `Service Reject` after the UE went idle

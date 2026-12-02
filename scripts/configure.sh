@@ -62,6 +62,32 @@ for var in N2_IP N3_IP; do
 done
 [[ "${UE_POOL%%/*}" == 10.100.200.* ]] && die "UE_POOL overlaps the Docker network 10.100.200.0/24"
 
+# ---- N6: where UE traffic reaches the internet ----
+N6_IF="${N6_IF:-}"
+N6_GW="${N6_GW:-}"
+n6_ok=
+if [[ -n "$N6_IF" ]]; then
+  ip link show "$N6_IF" >/dev/null 2>&1 || die "N6_IF=$N6_IF is not an interface of this host (ip -br link)"
+  ip -4 -o addr show dev "$N6_IF" | grep -q inet || die "N6_IF=$N6_IF has no IPv4 address"
+  [[ -z "$N6_GW" || "$N6_GW" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "N6_GW must be an IPv4 address (got '$N6_GW')"
+  if [[ -z "$N6_GW" ]] && ! ip -4 route show default dev "$N6_IF" | grep -q via; then
+    warn "N6_IF=$N6_IF has no default route to take the gateway from: set N6_GW in .env (scripts/n6.sh also reads DHCP leases)"
+  fi
+  # ping -I binds to the interface: it tests N6_IF's own default route, the gateway scripts/n6.sh uses by default
+  if ip -4 route show default dev "$N6_IF" | grep -q via; then
+    ping -c 2 -W 2 -q -I "$N6_IF" "$UE_DNS" >/dev/null 2>&1 && n6_ok=yes || n6_ok=no
+  fi
+  [[ "$n6_ok" != no ]] || warn "N6_IF=$N6_IF: no internet access through it ($UE_DNS unreachable): UEs will get no data"
+else
+  defaults="$(ip -4 route show default | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1)}' | sort -u)"
+  if [[ "$(echo "$defaults" | grep -c .)" -gt 1 ]]; then
+    warn "N6_IF is empty and the host has default routes through several interfaces ($(echo "$defaults" | paste -sd ' ')):" \
+         "UE traffic leaves by whichever the kernel picks. Set N6_IF in .env to one with internet access."
+  fi
+  ping -c 2 -W 2 -q "$UE_DNS" >/dev/null 2>&1 && n6_ok=yes || n6_ok=no
+  [[ "$n6_ok" == yes ]] || warn "no internet access through the host's default route ($UE_DNS unreachable): UEs will get no data"
+fi
+
 export MCC MNC TAC SST DNN UE_POOL UE_DNS N2_IP N3_IP
 
 # ---- Render ----
@@ -76,9 +102,14 @@ for tmpl in templates/*.yaml; do
   mv "config/$name.tmp" "config/$name"
 done
 
+n6_desc="${N6_IF:-host default route}${N6_GW:+ via $N6_GW}${n6_ok:+ (internet: $n6_ok)}"
 cat <<EOF
 Rendered config/ for PLMN $MCC/$MNC, TAC $TAC, slice SST $SST, DNN $DNN, UE pool $UE_POOL.
   gNB → AMF (N2, SCTP 38412): $N2_IP
   gNB → UPF (N3, UDP 2152):   $N3_IP
+  UPF → internet (N6):        $n6_desc
 Next: docker compose up -d   (or, if it's running: docker compose up -d --force-recreate)
 EOF
+if [[ -n "$N6_IF" ]]; then
+  echo "      sudo scripts/n6.sh install   (routes N6 through $N6_IF now and at every boot; after changing it: sudo scripts/n6.sh up)"
+fi

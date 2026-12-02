@@ -59,11 +59,32 @@ scripts/configure.sh
 | `SST`, `DNN` | `1`, `internet` | The single slice (no SD) and the data network (APN) UEs use |
 | `N2_IP` | `192.168.10.5` | VM address the gNB connects to for NGAP |
 | `N3_IP` | `192.168.20.5` | VM address the gNB sends user traffic to. Can be the same as `N2_IP` |
+| `N6_IF`, `N6_GW` | `ens7`, empty | Interface (and gateway) UE traffic reaches the internet by. Empty: the host's default route. See [N6](#n6-internet-access-for-ues) |
 | `API_BIND_IP` | `0.0.0.0` | Where the WebUI and the APIs are published. See [Security](#security) |
 
 Left empty, `N2_IP` and `N3_IP` take the address of the interface that holds the default route.
 
-[`configure.sh`](scripts/configure.sh) checks the values and renders the network functions' configuration in `config/` from [`templates/`](templates/). Run it again after every change to `.env`, then restart the stack.
+[`configure.sh`](scripts/configure.sh) checks the values, tests internet access through N6, and renders the network functions' configuration in `config/` from [`templates/`](templates/). Run it again after every change to `.env`, then restart the stack.
+
+#### N6: internet access for UEs
+
+UE traffic leaves the UPF through NAT, then Docker's NAT, then the host. With `N6_IF` empty it follows the host's default route. That's fine on a VM with one network. On a VM with several networks there may be **several default routes** (one per DHCP interface), and the kernel uses whichever comes first, possibly one with no internet. UEs then register and get an address, but no data. `configure.sh` warns when it sees several default routes or can't reach `UE_DNS`.
+
+To choose the interface, find the ones with internet access:
+
+```bash
+for i in $(ls /sys/class/net); do ping -c1 -W2 -I $i 8.8.8.8 >/dev/null 2>&1 && echo $i; done
+```
+
+Then set `N6_IF` (and `N6_GW` if the interface has no DHCP default route) in `.env` and run:
+
+```bash
+scripts/configure.sh
+sudo scripts/n6.sh install    # applies the N6 routing now and at every boot (free5gc-n6.service)
+sudo scripts/n6.sh check      # pings UE_DNS from inside the UPF container: the path UEs use
+```
+
+[`n6.sh`](scripts/n6.sh) marks the connections the core's containers open towards the outside and routes only those through `N6_IF`. Everything else keeps the host's routing: the host's own traffic, and replies to the gNB and to API clients. After changing `N6_IF` or `N6_GW`, run `sudo scripts/n6.sh up`. `sudo scripts/n6.sh uninstall` removes the routing and the service.
 
 ### 3. Start
 
@@ -237,6 +258,7 @@ cert/                    test certificates (see Security); per-instance certific
 camara/swagger-ui/       nginx and Swagger UI configuration for the shared CAMARA UI on port 9090
 scripts/prepare-host.sh  Docker, gtp5g, kernel modules, forwarding (Ubuntu 20.04/22.04/24.04)
 scripts/configure.sh     checks .env and renders config/ from templates/
+scripts/n6.sh            routes UE traffic to the internet through N6_IF, and checks it (run with sudo)
 TROUBLESHOOTING.md       gNB connection, data path, connection drops, MongoDB
 ```
 
