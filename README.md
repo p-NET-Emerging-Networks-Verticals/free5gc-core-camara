@@ -33,6 +33,7 @@ It is derived from [free5gc-compose](https://github.com/free5gc/free5gc-compose)
 ```bash
 git clone https://github.com/p-NET-Emerging-Networks-Verticals/free5gc-core-camara.git
 cd free5gc-core-camara
+chmod +x scripts/prepare-host.sh
 sudo scripts/prepare-host.sh
 ```
 
@@ -47,6 +48,7 @@ sudo scripts/prepare-host.sh
 ```bash
 cp .env.example .env
 nano .env               # PLMN, TAC, slice, DNN, UE pool, the addresses the gNB uses
+chmod +x scripts/configure.sh
 scripts/configure.sh
 ```
 
@@ -80,6 +82,7 @@ Then set `N6_IF` (and `N6_GW` if the interface has no DHCP default route) in `.e
 
 ```bash
 scripts/configure.sh
+chmod +x scripts/n6.sh
 sudo scripts/n6.sh install    # applies the N6 routing now and at every boot (free5gc-n6.service)
 sudo scripts/n6.sh check      # pings UE_DNS from inside the UPF container: the path UEs use
 ```
