@@ -1,0 +1,27 @@
+# Modified by P-NET (2026) from config/nefcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): comments and the disabled metrics block removed. See NOTICE.
+info:
+  version: 1.0.1
+  description: NEF initial local configuration
+
+configuration:
+  sbi:
+    scheme: http
+    registerIPv4: nef.free5gc.org
+    bindingIPv4: nef.free5gc.org
+    port: 8000
+    tls:
+      verify: false
+      pem: cert/nef.pem
+      key: cert/nef.key
+  nrfUri: http://nrf.free5gc.org:8000
+  nrfCertPem: cert/nrf.pem
+  serviceList:
+    - serviceName: nnef-pfdmanagement
+    - serviceName: nnef-oam
+    - serviceName: 3gpp-traffic-influence
+    - serviceName: nnef-callback
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

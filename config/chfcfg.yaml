@@ -1,0 +1,58 @@
+# Modified by P-NET (2026) from config/chfcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): comments and the disabled metrics block removed. See NOTICE.
+info:
+  version: 1.0.3
+  description: CHF initial local configuration
+
+configuration:
+  chfName: CHF
+  sbi:
+    scheme: http
+    registerIPv4: chf.free5gc.org
+    bindingIPv4: chf.free5gc.org
+    port: 8000
+    tls:
+      verify: false
+      pem: cert/chf.pem
+      key: cert/chf.key
+  nrfUri: http://nrf.free5gc.org:8000
+  nrfCertPem: cert/nrf.pem
+  serviceNameList:
+    - nchf-convergedcharging
+  mongodb:
+    name: free5gc
+    url: mongodb://db:27017
+  quotaValidityTime: 10000
+  volumeLimit: 50000
+  volumeLimitPDU: 10000
+  volumeThresholdRate: 0.8
+  cgf: # CDR upload to the webui billing server (FTP)
+    enable: true
+    hostIPv4: webui
+    port: 2121
+    listenPort: 2122
+    passiveTransferPortRange:
+      start: 2123
+      end: 2130
+    tls:
+      pem: cert/chf.pem
+      key: cert/chf.key
+    cdrFilePath: /tmp
+  abmfDiameter:
+    protocol: tcp
+    hostIPv4: chf.free5gc.org
+    port: 3868
+    tls:
+      pem: cert/chf.pem
+      key: cert/chf.key
+  rfDiameter:
+    protocol: tcp
+    hostIPv4: chf.free5gc.org
+    port: 3869
+    tls:
+      pem: cert/chf.pem
+      key: cert/chf.key
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

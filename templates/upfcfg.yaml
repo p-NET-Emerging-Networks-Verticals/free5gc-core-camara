@@ -1,0 +1,26 @@
+# Modified by P-NET (2026) from config/upfcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): DNN and UE pool from .env; comments removed. See NOTICE.
+version: 1.0.3
+description: UPF initial local configuration
+
+pfcp:
+  addr: upf.free5gc.org
+  nodeID: upf.free5gc.org
+  retransTimeout: 1s
+  maxRetrans: 3
+
+gtpu:
+  forwarder: gtp5g
+  ifList:
+    - addr: upf.free5gc.org # the host's N3_IP:2152/udp is published to this
+      type: N3
+
+dnnList:
+  - dnn: ${DNN}
+    cidr: ${UE_POOL}
+    natIfCIDR: 10.100.200.0/24 # NAT out of the privnet interface
+    ipForwardEnable: true
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

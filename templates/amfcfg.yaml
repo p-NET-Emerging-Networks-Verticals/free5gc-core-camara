@@ -1,0 +1,95 @@
+# Modified by P-NET (2026) from config/amfcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): site values turned into ${...} variables for scripts/configure.sh; comments and disabled metrics removed. See NOTICE.
+info:
+  version: 1.0.9
+  description: AMF initial local configuration
+
+configuration:
+  amfName: AMF
+  ngapIpList:
+    - amf.free5gc.org # the host's N2_IP:38412/sctp is published to this
+  ngapPort: 38412
+  sbi:
+    scheme: http
+    registerIPv4: amf.free5gc.org
+    bindingIPv4: amf.free5gc.org
+    port: 8000
+    tls:
+      verify: false
+      pem: cert/amf.pem
+      key: cert/amf.key
+  serviceNameList:
+    - namf-comm
+    - namf-evts
+    - namf-mt
+    - namf-loc
+    - namf-oam
+    - namf-callback
+  servedGuamiList:
+    - plmnId:
+        mcc: "${MCC}"
+        mnc: "${MNC}"
+      amfId: cafe00
+  supportTaiList:
+    - plmnId:
+        mcc: "${MCC}"
+        mnc: "${MNC}"
+      tac: "${TAC}" # 3-byte hex, e.g. 000064 = TAC 100
+  plmnSupportList:
+    - plmnId:
+        mcc: "${MCC}"
+        mnc: "${MNC}"
+      snssaiList:
+        - sst: ${SST} # no SD
+  supportDnnList:
+    - ${DNN}
+  nrfUri: http://nrf.free5gc.org:8000
+  nrfCertPem: cert/nrf.pem
+  security:
+    integrityOrder:
+      - NIA2
+    cipheringOrder:
+      - NEA0
+  networkName:
+    full: free5GC
+    short: free
+  ngapIE:
+    mobilityRestrictionList:
+      enable: true
+    maskedIMEISV:
+      enable: true
+    redirectionVoiceFallback:
+      enable: false
+  nasIE:
+    networkFeatureSupport5GS:
+      enable: true
+      length: 1
+      imsVoPS: 0
+      emc: 0
+      emf: 0
+      iwkN26: 0
+      mpsi: 0
+      emcN3: 0
+      mcsi: 0
+  t3502Value: 720
+  t3512Value: 3600
+  non3gppDeregTimerValue: 3240
+  # NAS/NGAP retransmission timers
+  t3513: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Paging
+  t3522: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Deregistration Request
+  t3550: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Registration Accept
+  t3555: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Configuration Update Command
+  t3560: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Authentication Request / Security Mode Command
+  t3565: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Notification
+  t3570: { enable: true, expireTime: 6s, maxRetryTimes: 4 } # Identity Request
+  locality: area1
+  sctp:
+    numOstreams: 3
+    maxInstreams: 5
+    maxAttempts: 2
+    maxInitTimeout: 2
+  defaultUECtxReq: false
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

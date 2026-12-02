@@ -1,0 +1,32 @@
+# Modified by P-NET (2026) from config/nrfcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): site values turned into ${...} variables for scripts/configure.sh; comments and disabled metrics removed. See NOTICE.
+info:
+  version: 1.0.2
+  description: NRF initial local configuration
+
+configuration:
+  MongoDBName: free5gc
+  MongoDBUrl: mongodb://db:27017
+  sbi:
+    scheme: http
+    registerIPv4: nrf.free5gc.org
+    bindingIPv4: nrf.free5gc.org
+    port: 8000
+    cert:
+      verify: false
+      pem: cert/nrf.pem
+      key: cert/nrf.key
+    rootcert:
+      pem: cert/root.pem
+      key: cert/root.key
+    oauth: true
+  DefaultPlmnId:
+    mcc: "${MCC}"
+    mnc: "${MNC}"
+  serviceNameList:
+    - nnrf-nfm
+    - nnrf-disc
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

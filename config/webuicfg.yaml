@@ -1,0 +1,32 @@
+# Modified by P-NET (2026) from config/webuicfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): comments and the disabled metrics block removed. See NOTICE.
+info:
+  version: 1.0.3
+  description: WebUI initial local configuration
+
+configuration:
+  mongodb:
+    name: free5gc
+    url: mongodb://db:27017
+  nrfUri: http://nrf.free5gc.org:8000
+  nrfCertPem: cert/nrf.pem
+  webServer:
+    scheme: http
+    ipv4Address: 0.0.0.0
+    port: 5000
+  billingServer: # FTP server receiving CDRs from the CHF
+    enable: true
+    hostIPv4: webui
+    listenPort: 2121
+    portRange:
+      start: 2123
+      end: 2130
+    basePath: /tmp/webconsole
+    port: 2122
+    tls:
+      pem: cert/chf.pem
+      key: cert/chf.key
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

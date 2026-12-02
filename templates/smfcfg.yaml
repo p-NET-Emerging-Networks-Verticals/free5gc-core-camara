@@ -1,0 +1,74 @@
+# Modified by P-NET (2026) from config/smfcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): site values turned into ${...} variables for scripts/configure.sh; comments and disabled metrics removed. See NOTICE.
+info:
+  version: 1.0.7
+  description: SMF initial local configuration
+
+configuration:
+  smfName: SMF
+  sbi:
+    scheme: http
+    registerIPv4: smf.free5gc.org
+    bindingIPv4: smf.free5gc.org
+    port: 8000
+    tls:
+      verify: false
+      key: cert/smf.key
+      pem: cert/smf.pem
+  serviceNameList:
+    - nsmf-pdusession
+    - nsmf-event-exposure
+    - nsmf-oam
+    - nsmf-callback
+  snssaiInfos:
+    - sNssai:
+        sst: ${SST} # no SD
+      dnnInfos:
+        - dnn: ${DNN}
+          dns:
+            ipv4: ${UE_DNS}
+            ipv6: 2001:4860:4860::8888
+  plmnList:
+    - mcc: "${MCC}"
+      mnc: "${MNC}"
+  locality: area1
+  pfcp:
+    nodeID: smf.free5gc.org
+    listenAddr: smf.free5gc.org
+    externalAddr: smf.free5gc.org
+  userplaneInformation:
+    upNodes:
+      gNB1:
+        type: AN
+      UPF:
+        type: UPF
+        nodeID: upf.free5gc.org
+        addr: upf.free5gc.org
+        sNssaiUpfInfos:
+          - sNssai:
+              sst: ${SST}
+            dnnUpfInfoList:
+              - dnn: ${DNN}
+                pools:
+                  - cidr: ${UE_POOL}
+        interfaces:
+          - interfaceType: N3
+            endpoints:
+              # The host's N3_IP: the gNB sends GTP-U here; UDP 2152 on it is published to the UPF.
+              - ${N3_IP}
+            networkInstances:
+              - ${DNN}
+    links:
+      - A: gNB1
+        B: UPF
+  t3591: { enable: true, expireTime: 16s, maxRetryTimes: 3 } # PDU Session Modification Command
+  t3592: { enable: true, expireTime: 16s, maxRetryTimes: 3 } # PDU Session Release Command
+  nrfUri: http://nrf.free5gc.org:8000
+  nrfCertPem: cert/nrf.pem
+  urrPeriod: 10 # usage report period (s)
+  urrThreshold: 100000000  # usage report threshold (bytes)
+  requestedUnit: 1000
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false

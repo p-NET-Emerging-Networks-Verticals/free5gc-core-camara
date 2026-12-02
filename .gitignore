@@ -1,0 +1,12 @@
+# Site settings: copy .env.example
+.env
+# Rendered by scripts/configure.sh from templates/
+/config/amfcfg.yaml
+/config/ausfcfg.yaml
+/config/nrfcfg.yaml
+/config/nssfcfg.yaml
+/config/smfcfg.yaml
+/config/upfcfg.yaml
+# Per-instance certificates the NFs create at runtime
+/cert/*_*.pem
+.vscode/

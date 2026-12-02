@@ -1,0 +1,378 @@
+# free5gc-core-camara: free5GC v4.3.0 core for a real gNB, with the TEP exposure API (free5gc-em) and
+# CAMARA APIs on top. Site values (PLMN, TAC, N2/N3 addresses, published ports) come from .env: see .env.example
+# and scripts/configure.sh, which also renders config/ from templates/.
+#
+# Modified by P-NET (2026) from docker-compose.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose,
+# Apache-2.0): image-build services, UERANSIM, N3IWF/TNGF/N3IWUE, BSF/SCP removed; host addresses parametrized;
+# free5gc-em, CAMARA API and Swagger UI services added. See NOTICE.
+services:
+  free5gc-upf:
+    container_name: upf
+    image: free5gc/upf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./upf -c ./config/upfcfg.yaml
+    volumes:
+      - ./config/upfcfg.yaml:/free5gc/config/upfcfg.yaml
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "${N3_IP:?run scripts/configure.sh}:2152:2152/udp" # N3 (GTP-U) from the gNB
+    networks:
+      privnet:
+        aliases:
+          - upf.free5gc.org
+
+  db:
+    container_name: mongodb
+    image: mongo:4.4
+    command: mongod --port 27017
+    expose:
+      - "27017"
+    volumes:
+      - dbdata:/data/db
+    networks:
+      privnet:
+        aliases:
+          - db
+
+  free5gc-nrf:
+    container_name: nrf
+    image: free5gc/nrf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./nrf -c ./config/nrfcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/nrfcfg.yaml:/free5gc/config/nrfcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      DB_URI: mongodb://db/free5gc
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - nrf.free5gc.org
+    depends_on:
+      - db
+    healthcheck:
+      test: ["CMD", "nc", "-z", "-w", "1", "nrf.free5gc.org", "8000"]
+      interval: 1s
+      timeout: 1s
+      retries: 30
+
+  free5gc-amf:
+    container_name: amf
+    image: free5gc/amf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./amf -c ./config/amfcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/amfcfg.yaml:/free5gc/config/amfcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    ports:
+      - "${N2_IP:?run scripts/configure.sh}:38412:38412/sctp" # N2 (NGAP) from the gNB
+    networks:
+      privnet:
+        ipv4_address: 10.100.200.16
+        aliases:
+          - amf.free5gc.org
+    depends_on:
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-ausf:
+    container_name: ausf
+    image: free5gc/ausf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./ausf -c ./config/ausfcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/ausfcfg.yaml:/free5gc/config/ausfcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - ausf.free5gc.org
+    depends_on:
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-nssf:
+    container_name: nssf
+    image: free5gc/nssf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./nssf -c ./config/nssfcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/nssfcfg.yaml:/free5gc/config/nssfcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - nssf.free5gc.org
+    depends_on:
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-pcf:
+    container_name: pcf
+    image: free5gc/pcf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./pcf -c ./config/pcfcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/pcfcfg.yaml:/free5gc/config/pcfcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - pcf.free5gc.org
+    depends_on:
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-smf:
+    container_name: smf
+    image: free5gc/smf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./smf -c ./config/smfcfg.yaml -u ./config/uerouting.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/smfcfg.yaml:/free5gc/config/smfcfg.yaml
+      - ./config/uerouting.yaml:/free5gc/config/uerouting.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - smf.free5gc.org
+    depends_on:
+      free5gc-nrf:
+        condition: service_healthy
+      free5gc-upf:
+        condition: service_started
+
+  free5gc-udm:
+    container_name: udm
+    image: free5gc/udm:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./udm -c ./config/udmcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/udmcfg.yaml:/free5gc/config/udmcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - udm.free5gc.org
+    depends_on:
+      db:
+        condition: service_started
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-udr:
+    container_name: udr
+    image: free5gc/udr:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./udr -c ./config/udrcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/udrcfg.yaml:/free5gc/config/udrcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      DB_URI: mongodb://db/free5gc
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - udr.free5gc.org
+    depends_on:
+      db:
+        condition: service_started
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-chf:
+    container_name: chf
+    image: free5gc/chf:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./chf -c ./config/chfcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/chfcfg.yaml:/free5gc/config/chfcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      DB_URI: mongodb://db/free5gc
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - chf.free5gc.org
+    depends_on:
+      db:
+        condition: service_started
+      free5gc-nrf:
+        condition: service_healthy
+      free5gc-webui:
+        condition: service_started
+
+  free5gc-nef:
+    container_name: nef
+    image: free5gc/nef:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./nef -c ./config/nefcfg.yaml
+    expose:
+      - "8000"
+    volumes:
+      - ./config/nefcfg.yaml:/free5gc/config/nefcfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      GIN_MODE: release
+    networks:
+      privnet:
+        aliases:
+          - nef.free5gc.org
+    depends_on:
+      db:
+        condition: service_started
+      free5gc-nrf:
+        condition: service_healthy
+
+  free5gc-webui:
+    container_name: webui
+    image: free5gc/webui:${FREE5GC_IMAGE_TAG:-v4.3.0}
+    command: ./webui -c ./config/webuicfg.yaml
+    expose:
+      - "2121"
+    volumes:
+      - ./config/webuicfg.yaml:/free5gc/config/webuicfg.yaml
+      - ./cert:/free5gc/cert
+    environment:
+      - GIN_MODE=release
+    networks:
+      privnet:
+        aliases:
+          - webui
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:5000:5000" # WebUI (subscribers)
+      - "${API_BIND_IP:-0.0.0.0}:2122:2122" # billing (CDR) FTP
+      - "${API_BIND_IP:-0.0.0.0}:2121:2121"
+    depends_on:
+      db:
+        condition: service_started
+      free5gc-nrf:
+        condition: service_healthy
+
+  # free5gc-em: TEP API (/tep-api/v1) AF from p-NET-Emerging-Networks-Verticals/free5gc-em.
+  # Registers with the NRF as an AF; reads/writes subscribers in the same Mongo collections as the webui.
+  # No authentication, and it returns K/OPc in plain text: publish it only where you trust everyone (API_BIND_IP).
+  free5gc-em:
+    container_name: free5gc-em
+    image: pnetrepo/free5gc-em:${FREE5GC_EM_IMAGE_TAG:-v1.0.0}
+    expose:
+      - "8080" # TEP API + Swagger UI
+      - "8081" # actuator (health, info, prometheus)
+    environment:
+      MONGODB_URI: mongodb://db:27017/free5gc
+      NRF_URI: http://nrf.free5gc.org:8000
+      REGISTER_ADDRESS: em.free5gc.org
+      # Fixed so restarts reuse one NRF profile instead of leaving stale ones behind
+      NF_INSTANCE_ID: ace9496f-5e94-49fd-a9d0-b5f3f13ec898
+      SERVING_PLMN_ID: "${MCC}${MNC}"
+      TEP_HOMEPLMNS: "${MCC}${MNC}"
+      LOG_FORMAT: "" # plain-text logs; remove for ECS JSON
+    networks:
+      privnet:
+        aliases:
+          - em.free5gc.org
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:8080:8080" # TEP API + Swagger UI
+    depends_on:
+      db:
+        condition: service_started
+      free5gc-nrf:
+        condition: service_healthy
+
+  # CAMARA APIs from p-NET-Emerging-Networks-Verticals/camara-tep, backed by free5gc-em's TEP API.
+  # Only the APIs whose TEP calls free5gc-em implements: deviceswap/simswap (/subscriber/swaps) and
+  # qosprofiles/qualityondemand (/quality-profile, /3gpp-as-session-with-qos) get 501 from it.
+  # AUTH_ENABLED=false (no OAuth2): anyone who reaches these ports can query any subscriber.
+  # All three through one Swagger UI on :9090 (camara-swagger-ui below); each also on its own port with its own UI.
+  camara-reachability:
+    container_name: camara-reachability
+    image: pnetrepo/reachability:${CAMARA_REACHABILITY_TAG:-v1.0.0}
+    environment: &camara-env
+      TEP_BASE_URL: http://em.free5gc.org:8080/tep-api/v1
+      SERVER_PORT: "8080"
+      MANAGEMENT_PORT: "8081"
+      AUTH_ENABLED: "false"
+      LOG_FORMAT: "" # plain-text logs; remove for ECS JSON
+    networks:
+      - privnet
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:9091:8080" # Device Reachability Status v1.1.0
+    depends_on:
+      - free5gc-em
+
+  camara-roaming:
+    container_name: camara-roaming
+    image: pnetrepo/roaming:${CAMARA_ROAMING_TAG:-v1.0.0}
+    environment: *camara-env
+    networks:
+      - privnet
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:9092:8080" # Device Roaming Status v1.1.0
+    depends_on:
+      - free5gc-em
+
+  camara-locationverification:
+    container_name: camara-locationverification
+    image: pnetrepo/locationverification:${CAMARA_LOCATIONVERIFICATION_TAG:-v1.0.0}
+    environment: *camara-env
+    networks:
+      - privnet
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:9093:8080" # Device Location Verification v3.0.0
+    depends_on:
+      - free5gc-em
+
+  # One Swagger UI for all the CAMARA APIs, as the camara Helm chart deploys it: the UI at /, and every API's
+  # spec and paths proxied through the same address, so "Try it out" works from it. Config in camara/swagger-ui.
+  camara-swagger-ui:
+    container_name: camara-swagger-ui
+    image: swaggerapi/swagger-ui:${CAMARA_SWAGGER_UI_TAG:-v5.33.3}
+    # nginx directly: the image's entrypoint would rewrite swagger-initializer.js
+    command: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ./camara/swagger-ui/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./camara/swagger-ui/camara-proxy.conf:/etc/nginx/camara-proxy.conf:ro
+      - ./camara/swagger-ui/swagger-initializer.js:/usr/share/nginx/html/swagger-initializer.js:ro
+    networks:
+      - privnet
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:9090:8080" # all CAMARA APIs + one Swagger UI
+    depends_on:
+      - camara-reachability
+      - camara-roaming
+      - camara-locationverification
+
+networks:
+  privnet:
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.100.200.0/24
+    driver_opts:
+      com.docker.network.bridge.name: br-free5gc
+
+volumes:
+  dbdata:

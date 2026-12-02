@@ -1,0 +1,4 @@
+# Modified by P-NET (2026) from config/uerouting.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): sample ULCL routes, route profiles and PFDs removed (ULCL is off; the SMF still needs the file). See NOTICE.
+info:
+  version: 1.0.7
+  description: Routing information for UE

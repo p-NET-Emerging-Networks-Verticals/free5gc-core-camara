@@ -1,0 +1,29 @@
+# Modified by P-NET (2026) from config/ausfcfg.yaml of free5gc-compose (https://github.com/free5gc/free5gc-compose, Apache-2.0): site values turned into ${...} variables for scripts/configure.sh; comments and disabled metrics removed. See NOTICE.
+info:
+  version: 1.0.3
+  description: AUSF initial local configuration
+
+configuration:
+  sbi:
+    scheme: http
+    registerIPv4: ausf.free5gc.org
+    bindingIPv4: ausf.free5gc.org
+    port: 8000
+    tls:
+      verify: false
+      pem: cert/ausf.pem
+      key: cert/ausf.key
+  serviceNameList:
+    - nausf-auth
+  nrfUri: http://nrf.free5gc.org:8000
+  nrfCertPem: cert/nrf.pem
+  plmnSupportList:
+    - mcc: "${MCC}"
+      mnc: "${MNC}"
+  groupId: ausfGroup001
+  eapAkaSupiImsiPrefix: false
+
+logger:
+  enable: true
+  level: info
+  reportCaller: false
