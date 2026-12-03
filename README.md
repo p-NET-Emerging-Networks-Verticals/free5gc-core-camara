@@ -1,5 +1,10 @@
 # free5gc-core-camara
 
+> [!NOTE]
+> Part of **TEP (Telco Exposure & Programmability)**, which exposes 5G cores to applications through standard [CAMARA](https://camaraproject.org/) APIs. Start with the **[TEP documentation](https://p-net-emerging-networks-verticals.github.io/tep-architecture/)**: what TEP is, how its repositories fit together, and how to deploy it.
+>
+> This repository is the **free5GC demo**: a free5GC core with TEP and the CAMARA APIs on one VM. See [Deploying the free5GC demo](https://p-net-emerging-networks-verticals.github.io/tep-architecture/deploy-demo-free5gc/), or [Adding TEP to an existing free5GC](https://p-net-emerging-networks-verticals.github.io/tep-architecture/deploy-existing-free5gc/) if you already run a core.
+
 A 5G standalone core for a **real gNB**, with network APIs on top, deployable on one VM with Docker Compose:
 
 - **free5GC v4.3.0**: AMF, SMF, UPF, NRF, AUSF, UDM, UDR, PCF, NSSF, CHF, NEF and the WebUI to manage subscribers
